@@ -29,7 +29,7 @@ Supabase pauses free projects after about a week without activity. Data is kept,
 
 ## Bring over your existing workouts
 
-In the version inside Claude: History > **Copy everything as CSV**.
+In the version inside Claude: Calendar > **Copy everything as CSV**.
 In this app: Account > **Paste copied workouts**. Doing it twice doesn't create duplicates.
 
 ## Work on it
