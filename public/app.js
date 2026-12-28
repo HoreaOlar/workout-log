@@ -19,7 +19,7 @@ const fd=(s,o={weekday:'short',day:'numeric',month:'short'})=>pd(s).toLocaleDate
 const n1=v=>String(Math.round(v*100)/100),num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>=0?Math.min(99999,Math.round(x*100)/100):0};
 const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 
-let uid=null,S={tab:'log',ex:'Squat',k:'w',a:0,b:0,day:null,edit:null},plan=null;
+let uid=null,S={tab:'home',ex:'Squat',k:'w',a:0,b:0,day:null,edit:null},plan=null;
 let remote={},D={},month=new Date(),pex=null,ready=false,pending=false,cached=false,undo=null,tt;
 const cur=()=>S.day||today(),kind=x=>X[x]?.k||custom[x]||'w';
 let custom={};
@@ -35,6 +35,10 @@ const of=x=>dates().reverse().flatMap(d=>D[d].filter(s=>s.x===x));
 function put(d,id,v){
   (remote[d]??={})[id]={...remote[d][id],...v};pending=true;build();draw();
   db.save(d,id,v).catch(e=>{console.error(e);toast('This browser isn’t storing data, so stay online until it says saved')});
+}
+function putAll(d,all){
+  for(const id in all)(remote[d]??={})[id]={...remote[d][id],...all[id]};pending=true;build();draw();
+  db.saveMany(d,all).catch(e=>{console.error(e);toast('This browser isn’t storing data, so stay online until it says saved')});
 }
 function status(t){$('stat').textContent=t}
 const online=()=>status(!ready?'':pending?(navigator.onLine?'Saving…':'No connection. Your sets are kept on this device and will be saved when you’re back online.'):cached?'Showing the copy on this device. Checking for newer workouts…':'All sets saved');
@@ -113,18 +117,40 @@ function tick(){const l=D[today()],t=l&&cur()===today()?Math.max(...l.map(s=>s.t
   $('rest').textContent=t&&!finished(today())&&s>=0&&s<1200?'Rest '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):''}
 setInterval(tick,1000);
 
+/* workouts: the start screen */
+let shown=30,openDay=null;
+const title=d=>{const y=new Date();y.setDate(y.getDate()-1);return d===today()?'Today':d===iso(y)?'Yesterday':fd(d,{weekday:'short',day:'numeric',month:'short',...(d.slice(0,4)===today().slice(0,4)?{}:{year:'numeric'})})};
+function week(){const m=new Date();m.setDate(m.getDate()-(m.getDay()+6)%7);const w=dates().filter(d=>d>=iso(m)&&d<=today());
+  return'This week: '+pl(w.length,'workout')+', '+pl(w.reduce((q,d)=>q+D[d].length,0),'set')}
+const dayHtml=d=>groups(D[d]).map(([x,s])=>`<p>${esc(x)}</p><div class="sets">${s.map(o=>setHtml(o)).join('')}</div>`).join('');
+const dayActs=(d,edit)=>`<div class="acts">${edit?`<button class="pill" data-day="${d}">Edit</button>`:''}${d===today()?'':`<button class="pill" data-again="${d}">Do this workout again</button>`}<button class="pill" data-strava="${d}">Export for Strava</button><button class="pill rmd" data-rmday="${d}">Delete workout</button></div>`;
+function drawHome(){
+  const ds=dates(),T=today();
+  $('hw').textContent=ds.length?week():'';
+  $('new').textContent=!D[T]?'New workout':finished(T)?'Add to today’s workout':'Continue workout';
+  $('wl').innerHTML=ds.slice(0,shown).map(d=>{const l=D[d],m=l.every(s=>iso(new Date(s.t))===d)?mins(l):0;
+    return`<details class="wo" data-wo="${d}" ${d===openDay?'open':''}><summary><h3>${title(d)}</h3><p>${groups(l).map(([x])=>esc(x)).join(', ')}</p><p class="mute">${pl(l.length,'set')}${m>0?' · '+(m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'):''}</p></summary><div class="wd">${d===openDay?dayHtml(d)+dayActs(d,1):''}</div></details>`}).join('')
+    ||`<p class="mute" style="padding-top:20px">${ready?'No workouts yet. Tap New workout to log your first one.':'Loading your workouts…'}</p>`;
+  $('more').hidden=ds.length<=shown;
+}
+/* a day's sets are filled in when it is opened, so a long list stays quick */
+$('wl').addEventListener('toggle',e=>{const b=e.target,d=b.dataset?.wo;if(!d)return;
+  if(b.open&&openDay!==d){openDay=d;b.querySelector('.wd').innerHTML=dayHtml(d)+dayActs(d,1);document.querySelectorAll('.wo[open]').forEach(o=>{if(o!==b)o.open=false})}
+  else if(!b.open&&openDay===d)openDay=null},true);
+$('more').onclick=()=>{shown+=30;drawHome()};
+$('new').onclick=()=>{S.day=null;if(!D[today()]&&plan){plan=null;ls.set('plan',null)}tab('log');choose(S.ex,S.k)};
+
 /* history */
 function drawHist(){
   const y=month.getFullYear(),m=month.getMonth(),n=new Date(y,m+1,0).getDate(),off=(new Date(y,m,1).getDay()+6)%7,T=today();
   $('mn').textContent=month.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   $('mx').disabled=iso(new Date(y,m+1,1))>T;$('mx').style.opacity=$('mx').disabled?.4:1;
-  const mon=new Date();mon.setDate(mon.getDate()-(mon.getDay()+6)%7);const w=dates().filter(d=>d>=iso(mon)&&d<=T);
-  $('wk').textContent='This week: '+pl(w.length,'workout')+', '+pl(w.reduce((q,d)=>q+D[d].length,0),'set');
+  $('wk').textContent=week();
   let h=['M','T','W','T','F','S','S'].map(c=>`<span>${c}</span>`).join('')+'<span></span>'.repeat(off);
   for(let i=1;i<=n;i++){const d=iso(new Date(y,m,i));h+=`<button data-day="${d}" class="${D[d]?'t':''} ${d===T?'now':''}" ${d>T?'disabled':''} aria-label="${fd(d)}${D[d]?', trained':''}">${i}</button>`}
   $('cal').innerHTML=h;
   const pre=iso(new Date(y,m,1)).slice(0,7),ds=dates().filter(d=>d.startsWith(pre));
-  $('hist').innerHTML=ds.map(d=>`<div class="dayx" id="d-${d}"><div class="row"><h2>${fd(d)}</h2><button class="pill" data-day="${d}">Edit</button></div>${groups(D[d]).map(([x,s])=>`<p><b style="font-weight:600">${esc(x)}</b></p><div class="sets">${s.map(o=>setHtml(o)).join('')}</div>`).join('')}<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="pill" data-strava="${d}">Export for Strava</button>${d===T?'':`<button class="pill" data-again="${d}">Do this workout again</button>`}</div></div>`).join('')
+  $('hist').innerHTML=ds.map(d=>`<div class="dayx" id="d-${d}"><div class="row"><h2>${fd(d)}</h2><button class="pill" data-day="${d}">Edit</button></div>${groups(D[d]).map(([x,s])=>`<p><b style="font-weight:600">${esc(x)}</b></p><div class="sets">${s.map(o=>setHtml(o)).join('')}</div>`).join('')}${dayActs(d)}</div>`).join('')
    ||`<p class="mute" style="padding-top:16px">${ready?'No workouts this month. Tap a day to add one you did earlier.':'Loading your workouts…'}</p>`;
 }
 
@@ -154,10 +180,10 @@ function drawProg(){
 }
 const ro=new ResizeObserver(()=>{if(S.tab==='prog')drawProg()});ro.observe($('v-prog'));
 
-function draw(){for(const t of['log','hist','prog'])$('v-'+t).hidden=t!==S.tab;
+function draw(){document.body.classList.toggle('home',S.tab==='home');for(const t of['home','log','hist','prog'])$('v-'+t).hidden=t!==S.tab;
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===S.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  ({log:drawLog,hist:drawHist,prog:drawProg})[S.tab]()}
-function toast(t,u){clearTimeout(tt);undo=u||null;$('tm').textContent=t;$('tu').hidden=!u;$('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,u?6000:3000)}
+  ({home:drawHome,log:drawLog,hist:drawHist,prog:drawProg})[S.tab]()}
+function toast(t,u,ms){clearTimeout(tt);undo=u||null;$('tm').textContent=t;$('tu').hidden=!u;$('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,ms||(u?6000:3000))}
 function tab(t){S.tab=t;S.edit=null;draw();scrollTo(0,0)}
 
 /* Strava export: one FIT file per activity (all lifting in one, each cardio entry its own), saved
@@ -235,6 +261,15 @@ $('xgo').onclick=async()=>{
   sel.forEach(v=>put(d,v.key,{t:Date.now()}));
 };
 
+/* deleting a whole day: its sets, and its "finished" and "exported" notes */
+function removeDay(d){
+  const l=D[d];if(!l)return;const gone={},back={},notes={...remote[d]};
+  l.forEach(s=>{gone[s.id]={del:true};back[s.id]={del:false}});
+  for(const id in notes)if(id[0]==='_'&&notes[id].t){gone[id]={t:0};back[id]={t:notes[id].t}}
+  if(openDay===d)openDay=null;S.edit=null;putAll(d,gone);
+  toast('Deleted '+title(d)+', '+pl(l.length,'set'),()=>putAll(d,back),10000);
+}
+
 /* picker */
 function drawList(){
   const q=$('q').value.trim(),ql=q.toLowerCase(),hit=x=>x.toLowerCase().includes(ql),B=x=>`<button data-x="${esc(x)}">${esc(x)}</button>`;
@@ -295,7 +330,7 @@ async function bring(text){const say=t=>$('am').textContent=t;
   if(!p.count)return say('No sets found in that file.');
   say('Importing…');try{await db.importDays(p.all);say('Imported '+pl(p.count,'set')+(p.bad?'. Skipped '+pl(p.bad,'row')+' that couldn’t be read.':'.'))}catch(e){console.error(e);say('The import didn’t finish. Try again; nothing will be doubled.')}
 }
-$('me').onclick=()=>{$('am').textContent='';$('sure').hidden=true;$('ac').showModal()};$('acx').onclick=()=>$('ac').close();
+for(const b of document.querySelectorAll('.me'))b.onclick=()=>{$('am').textContent='';$('sure').hidden=true;$('ac').showModal()};$('acx').onclick=()=>$('ac').close();
 $('out').onclick=async()=>{if(pending)return $('am').textContent='Some sets haven’t been saved to your account yet. Connect to the internet, then sign out.';try{await db.leave();location.reload()}catch(e){console.error(e);$('am').textContent='Couldn’t sign out. Check your connection and try again.'}};
 $('rm').onclick=()=>{$('sure').hidden=false;$('rmy').focus()};
 $('rmy').onclick=async()=>{const say=t=>$('am').textContent=t;$('rmy').disabled=true;say('Deleting…');
@@ -307,6 +342,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   else if(v.x){if($('dlg').open)$('dlg').close();choose(v.x);if(b.closest('#today'))scrollTo(0,0)}
   else if(v.edit){const s=(D[cur()]||[]).find(o=>o.id===v.edit);if(s){Object.assign(S,{ex:s.x,k:s.k,a:s.a,b:s.b,edit:s.id});fill();draw();scrollTo(0,0)}}
   else if(v.day){S.day=v.day===today()?null:v.day;tab('log')}
+  else if(v.rmday)removeDay(v.rmday);
   else if(v.strava)openX(v.strava);
   else if(v.again){S.day=null;plan={d:today(),x:groups(D[v.again]).map(g=>g[0])};ls.set('plan',plan);tab('log');choose(plan.x[0])}
 });

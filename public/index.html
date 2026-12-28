@@ -32,13 +32,35 @@ button{cursor:pointer;border:0;background:none;border-radius:8px;touch-action:ma
 #in>div{max-width:460px;width:100%;margin:auto}#in h1{font-size:clamp(52px,16vw,84px)}#in p{margin:12px 0 0;font-size:18px}
 #in svg{display:block;width:100%;margin:28px 0}#gin{width:100%;min-height:60px;background:#fff;color:#171313;font-weight:600;font-size:18px}#gin:disabled{opacity:.6}
 #in a{color:#fff}#in small{display:block;margin-top:16px;font-size:14px}
-#me{color:#fff;background:#0003;padding:0 14px;font-weight:600}
+.me{color:#fff;background:#0003;padding:0 14px;font-weight:600}
 </style>
 <div id="in"><div><h1>Workout log</h1><p>Log a set in one tap. See what you lifted last time and how far you’ve come.</p>
 <svg viewBox="0 0 400 140" aria-hidden="true"><rect x="4" y="64" width="392" height="12" rx="4" fill="#d9d4d1"/><rect x="4" y="65" width="392" height="3" fill="#fff"/><g stroke="#fff" stroke-width="2"><rect x="106" y="8" width="17" height="124" rx="4" fill="#1f5fc4"/><rect x="277" y="8" width="17" height="124" rx="4" fill="#1f5fc4"/><rect x="90" y="16" width="14" height="108" rx="4" fill="#ffd21f"/><rect x="296" y="16" width="14" height="108" rx="4" fill="#ffd21f"/><rect x="77" y="34" width="11" height="72" rx="3" fill="#f4f1ee"/><rect x="312" y="34" width="11" height="72" rx="3" fill="#f4f1ee"/></g></svg>
 <button id="gin" disabled>Loading…</button><p id="ie" role="alert"></p><small>Only you can see your workouts in the app. <a href="./privacy.html">Privacy</a></small></div></div>
 
-<main id="v-log">
+<main id="v-home">
+<style>
+#v-home .top p{margin:4px 0 0}
+#v-home{padding-bottom:84px}
+.wo{border-bottom:1px solid var(--line)}
+.wo summary{list-style:none;cursor:pointer;padding:16px 0;display:grid;grid-template-columns:minmax(0,1fr) 24px;gap:0 12px;align-items:center}
+.wo summary::-webkit-details-marker{display:none}
+.wo summary::after{content:"›";font-size:28px;line-height:1;color:var(--mute);text-align:center;transform:rotate(90deg);grid-area:1/2/3/3}
+.wo[open] summary::after{transform:rotate(-90deg)}
+.wo summary p{margin:2px 0 0}
+.wd{padding-bottom:18px}.wd>p{margin:6px 0;font-weight:600}
+.acts .rmd{color:var(--hot)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+#newbar{position:fixed;inset:auto 0 calc(61px + env(safe-area-inset-bottom,0px));background:var(--bg);padding-block:10px;z-index:2}
+#new{width:100%;min-height:60px;background:var(--red);color:#fff;font:700 24px "Barlow Condensed",sans-serif}
+body.home #toast{bottom:156px}
+</style>
+<div class="top"><div class="w"><div class="row"><h1 style="font-size:36px">Workouts</h1><button class="me">Account</button></div><p id="hw"></p></div></div>
+<div class="w"><div id="wl"></div><button class="pill" id="more" style="width:100%;margin-top:16px" hidden>Show older workouts</button></div>
+<div id="newbar"><div class="w"><button id="new">New workout</button></div></div>
+</main>
+
+<main id="v-log" hidden>
 <style>
 .top{background:var(--red);color:#fff;padding-block:12px 20px}
 .top h1{font-size:20px}
@@ -68,7 +90,7 @@ button{cursor:pointer;border:0;background:none;border-radius:8px;touch-action:ma
 .sets .on{outline:3px solid var(--ink)}
 </style>
 <div class="top"><div class="w">
-  <div class="row"><h1>Workout log</h1><div style="display:flex;gap:8px"><input type="date" id="day" aria-label="Workout date"><button id="me">Account</button></div></div>
+  <div class="row"><h1>Workout log</h1><div style="display:flex;gap:8px"><input type="date" id="day" aria-label="Workout date"><button class="me">Account</button></div></div>
   <button id="pick"><span class="big" id="xn"></span><i>Change</i></button>
   <p id="last"></p>
   <div id="pic"></div>
@@ -147,7 +169,7 @@ dialog::backdrop{background:#0009}
 #list button{display:block;width:100%;text-align:left;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;font-weight:500}
 #list .add{display:flex;flex-wrap:wrap;gap:8px}#list .add button{width:auto;border:0;border-radius:8px;padding:8px 14px}
 </style>
-<nav aria-label="Sections"><div><button data-tab="log">Log</button><button data-tab="hist">History</button><button data-tab="prog">Progress</button></div></nav>
+<nav aria-label="Sections"><div><button data-tab="home">Workouts</button><button data-tab="log">Log</button><button data-tab="hist">Calendar</button><button data-tab="prog">Progress</button></div></nav>
 <div id="toast" class="row" role="status" hidden><span id="tm"></span><button id="tu">Undo</button></div>
 <dialog id="dlg" aria-label="Choose an exercise"><div class="dh"><input id="q" type="search" placeholder="Search or type a new exercise" aria-label="Search exercises"><button class="pill" id="dx">Close</button></div><div id="list"></div></dialog>
 

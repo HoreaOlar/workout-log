@@ -120,6 +120,12 @@ export async function save(day, id, v) {
   emit();
   try { await keep([r]); } finally { sync(); }
 }
+/** Changes several sets of one day together, as {id: change}. */
+export async function saveMany(day, all) {
+  const list = Object.keys(all).map(id => change(day, id, all[id]));
+  emit();
+  try { await keep(list); } finally { sync(); }
+}
 /** Adds many sets at once, as {date: {id: set}}. */
 export async function importDays(all) {
   const list = [];
